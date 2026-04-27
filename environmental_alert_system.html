@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoWatch — Environmental Alert System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e14;
+    --surface: #111620;
+    --surface2: #161d2a;
+    --border: rgba(255,255,255,0.06);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8edf5;
+    --muted: #6b7a94;
+    --safe: #22d98a;
+    --warn: #f5a623;
+    --danger: #ff4757;
+    --info: #4da6ff;
+    --safe-bg: rgba(34,217,138,0.08);
+    --warn-bg: rgba(245,166,35,0.08);
+    --danger-bg: rgba(255,71,87,0.1);
+    --info-bg: rgba(77,166,255,0.08);
+    --font-mono: 'Space Mono', monospace;
+    --font-sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ---- Header ---- */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #22d98a, #4da6ff);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.8)} }
+
+  .live-clock { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+  /* ---- Layout ---- */
+  .main { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 65px); }
+
+  /* ---- Sidebar ---- */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    overflow-y: auto;
+  }
+  .sidebar-section { margin-bottom: 8px; }
+  .sidebar-label {
+    font-size: 10px; font-family: var(--font-mono);
+    color: var(--muted); letter-spacing: 1.5px;
+    padding: 0 20px 8px;
+    text-transform: uppercase;
+  }
+  .sensor-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .sensor-item:hover { background: rgba(255,255,255,0.04); }
+  .sensor-item.active { background: rgba(77,166,255,0.06); border-left-color: var(--info); }
+  .sensor-icon { font-size: 18px; width: 24px; text-align: center; }
+  .sensor-name { font-size: 13px; font-weight: 500; }
+  .sensor-val { font-family: var(--font-mono); font-size: 11px; margin-left: auto; }
+
+  .sidebar-divider { height: 1px; background: var(--border); margin: 12px 20px; }
+
+  .threshold-editor { padding: 0 20px; }
+  .threshold-row { margin-bottom: 14px; }
+  .threshold-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .threshold-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border2);
+    border-radius: 6px; color: var(--text); font-family: var(--font-mono);
+    font-size: 12px; padding: 6px 10px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .threshold-input:focus { border-color: var(--info); }
+  .threshold-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* ---- Main panel ---- */
+  .content { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---- Summary Bar ---- */
+  .summary-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 12px; padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .stat-label { font-size: 10px; font-family: var(--font-mono); color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .stat-value { font-size: 26px; font-weight: 600; font-family: var(--font-mono); line-height: 1; }
+  .stat-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* ---- Sensor Grid ---- */
+  .sensor-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 14px; padding: 20px 24px;
+  }
+  .sensor-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.3s, background 0.3s;
+  }
+  .sensor-card.status-safe { border-color: rgba(34,217,138,0.2); }
+  .sensor-card.status-warn { border-color: rgba(245,166,35,0.3); background: var(--warn-bg); }
+  .sensor-card.status-danger { border-color: rgba(255,71,87,0.35); background: var(--danger-bg); }
+  .sensor-card.status-danger::before {
+    content: ''; position: absolute; inset: 0;
+    border-radius: 12px;
+    animation: dangerGlow 1.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes dangerGlow {
+    0%,100% { box-shadow: inset 0 0 0 1px rgba(255,71,87,0); }
+    50% { box-shadow: inset 0 0 0 1px rgba(255,71,87,0.4); }
+  }
+
+  .sc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .sc-name { font-size: 11px; font-family: var(--font-mono); color: var(--muted); letter-spacing: 0.5px; }
+  .sc-badge {
+    font-size: 9px; font-family: var(--font-mono); font-weight: 700;
+    letter-spacing: 1px; padding: 2px 7px; border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .badge-safe { background: var(--safe-bg); color: var(--safe); border: 1px solid rgba(34,217,138,0.2); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245,166,35,0.25); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(255,71,87,0.3); }
+
+  .sc-value { font-size: 34px; font-weight: 600; font-family: var(--font-mono); line-height: 1; margin-bottom: 2px; }
+  .sc-unit { font-size: 13px; color: var(--muted); }
+  .sc-trend { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* Gauge bar */
+  .gauge-track {
+    height: 5px; background: rgba(255,255,255,0.06);
+    border-radius: 3px; margin-top: 12px; overflow: hidden;
+  }
+  .gauge-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 0.5s ease, background 0.3s;
+  }
+
+  /* Threshold markers on gauge */
+  .gauge-wrap { position: relative; }
+  .gauge-markers { position: absolute; top: 0; left: 0; right: 0; height: 5px; pointer-events: none; }
+  .gauge-marker {
+    position: absolute; width: 1px; height: 9px; top: -2px; background: var(--muted);
+    opacity: 0.5;
+  }
+
+  /* Sparkline */
+  .sparkline { margin-top: 10px; }
+
+  /* ---- Alert Log ---- */
+  .alert-panel {
+    flex: 1; padding: 0 24px 20px;
+    overflow-y: auto;
+    max-height: 280px;
+  }
+  .alert-panel-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0 10px;
+    position: sticky; top: 0; background: var(--bg);
+    z-index: 2;
+  }
+  .alert-panel-title { font-size: 12px; font-family: var(--font-mono); color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .clear-btn {
+    font-size: 11px; font-family: var(--font-mono); color: var(--muted);
+    background: none; border: 1px solid var(--border2); padding: 3px 10px;
+    border-radius: 5px; cursor: pointer; transition: all 0.15s;
+  }
+  .clear-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .alert-list { display: flex; flex-direction: column; gap: 6px; }
+  .alert-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 14px; border-radius: 8px;
+    border-left: 3px solid;
+    font-size: 12px; animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform: translateY(0); } }
+  .alert-item.danger { background: var(--danger-bg); border-color: var(--danger); }
+  .alert-item.warn { background: var(--warn-bg); border-color: var(--warn); }
+  .alert-item.safe { background: var(--safe-bg); border-color: var(--safe); }
+  .alert-item.info { background: var(--info-bg); border-color: var(--info); }
+  .alert-time { font-family: var(--font-mono); font-size: 10px; color: var(--muted); min-width: 58px; margin-top: 1px; }
+  .alert-msg { flex: 1; line-height: 1.4; }
+  .alert-sensor { font-weight: 600; }
+
+  .no-alerts { text-align: center; padding: 28px; color: var(--muted); font-size: 12px; font-family: var(--font-mono); }
+
+  /* Controls panel */
+  .controls-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 24px; border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .ctrl-btn {
+    padding: 7px 16px; border-radius: 7px; font-size: 12px;
+    font-family: var(--font-mono); font-weight: 700; cursor: pointer;
+    border: 1px solid; transition: all 0.15s; letter-spacing: 0.3px;
+  }
+  .ctrl-btn.primary { background: var(--info); color: var(--bg); border-color: var(--info); }
+  .ctrl-btn.primary:hover { background: #6bb8ff; }
+  .ctrl-btn.secondary { background: transparent; color: var(--muted); border-color: var(--border2); }
+  .ctrl-btn.secondary:hover { color: var(--text); border-color: var(--muted); }
+  .ctrl-btn.danger-btn { background: transparent; color: var(--danger); border-color: rgba(255,71,87,0.3); }
+  .ctrl-btn.danger-btn:hover { background: var(--danger-bg); }
+
+  .ctrl-label { font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-left: auto; }
+  .simulate-select {
+    background: var(--bg); border: 1px solid var(--border2); color: var(--text);
+    padding: 6px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px;
+    cursor: pointer; outline: none;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* Modal overlay for critical */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid rgba(255,71,87,0.4);
+    border-radius: 14px; padding: 28px 32px; max-width: 420px; width: 90%;
+    text-align: center; animation: modalIn 0.3s cubic-bezier(0.175,0.885,0.32,1.275);
+  }
+  @keyframes modalIn { from { opacity:0; transform: scale(0.85); } to { opacity:1; transform: scale(1); } }
+  .modal-icon { font-size: 40px; margin-bottom: 12px; }
+  .modal-title { font-size: 20px; font-weight: 600; color: var(--danger); margin-bottom: 8px; }
+  .modal-body { color: var(--muted); line-height: 1.6; font-size: 13px; margin-bottom: 20px; }
+  .modal-dismiss {
+    background: var(--danger); color: white; border: none;
+    padding: 10px 24px; border-radius: 8px; font-family: var(--font-mono);
+    font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: 0.5px;
+  }
+  .modal-dismiss:hover { background: #ff6066; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .sensor-grid { grid-template-columns: repeat(2,1fr); }
+    .summary-bar { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- CRITICAL ALERT MODAL -->
+<div class="modal-overlay" id="criticalModal">
+  <div class="modal">
+    <div class="modal-icon">⚠️</div>
+    <div class="modal-title">CRITICAL ALERT</div>
+    <div class="modal-body" id="modalBody">An environmental threshold has been critically exceeded. Immediate action required.</div>
+    <button class="modal-dismiss" onclick="dismissModal()">ACKNOWLEDGE</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">🌍</div>
+    <div>
+      <div class="logo-text">EcoWatch</div>
+      <div class="logo-sub">ENVIRONMENTAL ALERT SYSTEM v2.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill" id="systemStatus" style="background: rgba(34,217,138,0.08); border:1px solid rgba(34,217,138,0.2);">
+      <div class="status-dot" style="background:var(--safe)"></div>
+      <span style="color:var(--safe)" id="statusText">ALL SYSTEMS NOMINAL</span>
+    </div>
+    <div class="live-clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Active Sensors</div>
+      <div id="sensorList"></div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Threshold Editor</div>
+      <div class="threshold-editor" id="thresholdEditor"></div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- SUMMARY BAR -->
+    <div class="summary-bar">
+      <div class="stat-card">
+        <div class="stat-label">Total Alerts</div>
+        <div class="stat-value" id="totalAlerts" style="color:var(--info)">0</div>
+        <div class="stat-sub">Since session start</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Critical</div>
+        <div class="stat-value" id="critCount" style="color:var(--danger)">0</div>
+        <div class="stat-sub">Needs attention</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Warnings</div>
+        <div class="stat-value" id="warnCount" style="color:var(--warn)">0</div>
+        <div class="stat-sub">Monitor closely</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sensors OK</div>
+        <div class="stat-value" id="safeCount" style="color:var(--safe)">—</div>
+        <div class="stat-sub">Within safe range</div>
+      </div>
+    </div>
+
+    <!-- SENSOR CARDS GRID -->
+    <div class="sensor-grid" id="sensorGrid"></div>
+
+    <!-- ALERT LOG -->
+    <div class="alert-panel">
+      <div class="alert-panel-hdr">
+        <div class="alert-panel-title">Alert Log</div>
+        <button class="clear-btn" onclick="clearAlerts()">Clear Log</button>
+      </div>
+      <div class="alert-list" id="alertList">
+        <div class="no-alerts" id="noAlerts">— No alerts triggered —</div>
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="controls-bar">
+      <button class="ctrl-btn primary" onclick="toggleMonitor()" id="monitorBtn">▶ START MONITORING</button>
+      <button class="ctrl-btn secondary" onclick="injectReading()">⚡ INJECT READING</button>
+      <select class="simulate-select" id="scenarioPick">
+        <option value="random">Random Variation</option>
+        <option value="heatwave">🔥 Heatwave Event</option>
+        <option value="pollution">💨 Air Pollution Surge</option>
+        <option value="flood">🌊 Flooding Risk</option>
+        <option value="noise">🔊 Noise Pollution</option>
+        <option value="radiation">☢️ Radiation Spike</option>
+      </select>
+      <button class="ctrl-btn danger-btn" onclick="simulateScenario()">RUN SCENARIO</button>
+      <div class="ctrl-label" id="updateLabel">Updates every 2s</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA MODEL
+// ============================================================
+const sensors = [
+  {
+    id: 'temp', name: 'Temperature', icon: '🌡️', unit: '°C',
+    value: 22, min: -10, max: 60,
+    thresholds: { warnLow: 0, warnHigh: 35, dangerLow: -5, dangerHigh: 42 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'aqi', name: 'Air Quality Index', icon: '💨', unit: 'AQI',
+    value: 45, min: 0, max: 500,
+    thresholds: { warnLow: 0, warnHigh: 100, dangerLow: 0, dangerHigh: 200 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'humidity', name: 'Humidity', icon: '💧', unit: '%',
+    value: 55, min: 0, max: 100,
+    thresholds: { warnLow: 20, warnHigh: 80, dangerLow: 10, dangerHigh: 90 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'co2', name: 'CO₂ Level', icon: '🌫️', unit: 'ppm',
+    value: 410, min: 300, max: 2000,
+    thresholds: { warnLow: 0, warnHigh: 800, dangerLow: 0, dangerHigh: 1200 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'noise', name: 'Noise Level', icon: '🔊', unit: 'dB',
+    value: 42, min: 0, max: 140,
+    thresholds: { warnLow: 0, warnHigh: 70, dangerLow: 0, dangerHigh: 85 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'uv', name: 'UV Index', icon: '☀️', unit: 'UVI',
+    value: 3, min: 0, max: 20,
+    thresholds: { warnLow: 0, warnHigh: 6, dangerLow: 0, dangerHigh: 9 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'radiation', name: 'Radiation', icon: '☢️', unit: 'µSv/h',
+    value: 0.12, min: 0, max: 100,
+    thresholds: { warnLow: 0, warnHigh: 1, dangerLow: 0, dangerHigh: 5 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'water', name: 'Water Level', icon: '🌊', unit: 'm',
+    value: 1.2, min: 0, max: 10,
+    thresholds: { warnLow: 0, warnHigh: 3, dangerLow: 0, dangerHigh: 5 },
+    history: [], trend: 'stable'
+  },
+  {
+    id: 'wind', name: 'Wind Speed', icon: '🌬️', unit: 'km/h',
+    value: 18, min: 0, max: 300,
+    thresholds: { warnLow: 0, warnHigh: 60, dangerLow: 0, dangerHigh: 100 },
+    history: [], trend: 'stable'
+  }
+];
+
+// Init history
+sensors.forEach(s => {
+  for (let i = 0; i < 12; i++) s.history.push(s.value + (Math.random()-0.5)*s.value*0.1);
+});
+
+let monitoring = false;
+let monitorInterval = null;
+let alertLog = [];
+let statsTotal = 0, statsCrit = 0, statsWarn = 0;
+let previousAlertStates = {};
+let critModalShown = false;
+
+// ============================================================
+// UTILS
+// ============================================================
+function getStatus(sensor) {
+  const v = sensor.value;
+  const t = sensor.thresholds;
+  if (v >= t.dangerHigh || v <= t.dangerLow) return 'danger';
+  if (v >= t.warnHigh || v <= t.warnLow) return 'warn';
+  return 'safe';
+}
+
+function getColor(status) {
+  return status === 'danger' ? 'var(--danger)' : status === 'warn' ? 'var(--warn)' : 'var(--safe)';
+}
+
+function getPct(sensor) {
+  return Math.min(100, Math.max(0, ((sensor.value - sensor.min) / (sensor.max - sensor.min)) * 100));
+}
+
+function fmt(v, decimals) {
+  if (v === undefined || v === null) return '—';
+  return Number(v).toFixed(decimals !== undefined ? decimals : (v < 10 ? 2 : v < 100 ? 1 : 0));
+}
+
+function timeStr() {
+  return new Date().toLocaleTimeString('en-GB', {hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+
+// ============================================================
+// RENDER SIDEBAR SENSOR LIST
+// ============================================================
+function renderSidebarList() {
+  const container = document.getElementById('sensorList');
+  container.innerHTML = '';
+  sensors.forEach((s,i) => {
+    const st = getStatus(s);
+    const div = document.createElement('div');
+    div.className = 'sensor-item' + (i===0?' active':'');
+    div.innerHTML = `
+      <span class="sensor-icon">${s.icon}</span>
+      <div>
+        <div class="sensor-name">${s.name}</div>
+      </div>
+      <span class="sensor-val" style="color:${getColor(st)}">${fmt(s.value)} ${s.unit}</span>
+    `;
+    div.onclick = () => {
+      document.querySelectorAll('.sensor-item').forEach(x=>x.classList.remove('active'));
+      div.classList.add('active');
+      renderThresholdEditor(s);
+    };
+    container.appendChild(div);
+  });
+}
+
+// ============================================================
+// THRESHOLD EDITOR
+// ============================================================
+function renderThresholdEditor(sensor) {
+  const ed = document.getElementById('thresholdEditor');
+  ed.innerHTML = `
+    <div style="margin-bottom:10px">
+      <div style="font-size:12px;font-weight:600;margin-bottom:8px;">${sensor.icon} ${sensor.name}</div>
+    </div>
+    <div class="threshold-row">
+      <div class="threshold-label" style="color:var(--warn)">Warning Thresholds (${sensor.unit})</div>
+      <div class="threshold-dual">
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:3px">LOW</div>
+          <input class="threshold-input" type="number" step="any" value="${sensor.thresholds.warnLow}"
+            onchange="updateThreshold('${sensor.id}','warnLow',this.value)">
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:3px">HIGH</div>
+          <input class="threshold-input" type="number" step="any" value="${sensor.thresholds.warnHigh}"
+            onchange="updateThreshold('${sensor.id}','warnHigh',this.value)">
+        </div>
+      </div>
+    </div>
+    <div class="threshold-row">
+      <div class="threshold-label" style="color:var(--danger)">Danger Thresholds (${sensor.unit})</div>
+      <div class="threshold-dual">
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:3px">LOW</div>
+          <input class="threshold-input" type="number" step="any" value="${sensor.thresholds.dangerLow}"
+            onchange="updateThreshold('${sensor.id}','dangerLow',this.value)">
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:3px">HIGH</div>
+          <input class="threshold-input" type="number" step="any" value="${sensor.thresholds.dangerHigh}"
+            onchange="updateThreshold('${sensor.id}','dangerHigh',this.value)">
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function updateThreshold(id, key, val) {
+  const s = sensors.find(x=>x.id===id);
+  if (s) s.thresholds[key] = parseFloat(val);
+  renderAll();
+}
+
+// ============================================================
+// RENDER SENSOR CARDS
+// ============================================================
+function renderSensorGrid() {
+  const grid = document.getElementById('sensorGrid');
+  grid.innerHTML = '';
+  sensors.forEach(s => {
+    const st = getStatus(s);
+    const pct = getPct(s);
+    const warnPct = ((s.thresholds.warnHigh - s.min) / (s.max - s.min)) * 100;
+    const dangerPct = ((s.thresholds.dangerHigh - s.min) / (s.max - s.min)) * 100;
+    const color = getColor(st);
+    const trendArr = s.trend === 'up' ? '↑' : s.trend === 'down' ? '↓' : '→';
+
+    const card = document.createElement('div');
+    card.className = `sensor-card status-${st}`;
+    card.innerHTML = `
+      <div class="sc-header">
+        <div>
+          <div class="sc-name">${s.icon} ${s.name.toUpperCase()}</div>
+        </div>
+        <div class="sc-badge badge-${st}">${st === 'danger' ? 'CRITICAL' : st === 'warn' ? 'WARNING' : 'SAFE'}</div>
+      </div>
+      <div class="sc-value" style="color:${color}">${fmt(s.value)}<span class="sc-unit"> ${s.unit}</span></div>
+      <div class="sc-trend" style="color:${color};opacity:0.7">${trendArr} ${s.trend}</div>
+      <div class="gauge-wrap">
+        <div class="gauge-track">
+          <div class="gauge-fill" style="width:${pct}%; background:${color}"></div>
+        </div>
+        <div class="gauge-markers">
+          <div class="gauge-marker" style="left:${Math.min(warnPct,100)}%; background:var(--warn)"></div>
+          <div class="gauge-marker" style="left:${Math.min(dangerPct,100)}%; background:var(--danger)"></div>
+        </div>
+      </div>
+      <canvas class="sparkline" id="spark-${s.id}" height="32" style="width:100%;display:block;margin-top:8px;"></canvas>
+    `;
+    grid.appendChild(card);
+    drawSparkline(s);
+  });
+}
+
+function drawSparkline(sensor) {
+  const canvas = document.getElementById(`spark-${sensor.id}`);
+  if (!canvas) return;
+  canvas.width = canvas.offsetWidth || 200;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const data = sensor.history.slice(-12);
+  if (data.length < 2) return;
+  const mn = Math.min(...data) * 0.95;
+  const mx = Math.max(...data) * 1.05 || mn + 1;
+  const st = getStatus(sensor);
+  const color = st === 'danger' ? '#ff4757' : st === 'warn' ? '#f5a623' : '#22d98a';
+
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - ((v - mn) / (mx - mn)) * h;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // fill under line
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  ctx.fillStyle = color.replace(')', ',0.08)').replace('rgb', 'rgba');
+  ctx.fill();
+}
+
+// ============================================================
+// ALERT ENGINE
+// ============================================================
+function checkAlerts() {
+  let hasDanger = false;
+  sensors.forEach(s => {
+    const st = getStatus(s);
+    const prev = previousAlertStates[s.id];
+
+    if (st !== prev) {
+      if (st === 'danger') {
+        addAlert('danger', s, `${s.name} CRITICAL: ${fmt(s.value)} ${s.unit} (limit: ${s.thresholds.dangerHigh})`);
+        statsCrit++;
+        statsTotal++;
+        hasDanger = true;
+        if (!critModalShown) {
+          showCriticalModal(s);
+          critModalShown = true;
+          setTimeout(() => critModalShown = false, 5000);
+        }
+      } else if (st === 'warn' && prev === 'safe') {
+        addAlert('warn', s, `${s.name} Warning: ${fmt(s.value)} ${s.unit} (threshold: ${s.thresholds.warnHigh})`);
+        statsWarn++;
+        statsTotal++;
+      } else if (st === 'safe' && (prev === 'warn' || prev === 'danger')) {
+        addAlert('safe', s, `${s.name} recovered to safe levels: ${fmt(s.value)} ${s.unit}`);
+        statsTotal++;
+      }
+    }
+    previousAlertStates[s.id] = st;
+  });
+
+  updateSystemStatus();
+  updateStats();
+}
+
+function addAlert(level, sensor, msg) {
+  const list = document.getElementById('alertList');
+  const noAlerts = document.getElementById('noAlerts');
+  if (noAlerts) noAlerts.remove();
+
+  const item = document.createElement('div');
+  item.className = `alert-item ${level}`;
+  item.innerHTML = `
+    <div class="alert-time">${timeStr()}</div>
+    <div class="alert-msg"><span class="alert-sensor">${sensor.icon} ${sensor.name}</span> — ${msg}</div>
+  `;
+  list.insertBefore(item, list.firstChild);
+  alertLog.unshift({level, sensor: sensor.name, msg, time: timeStr()});
+  if (alertLog.length > 50) alertLog.pop();
+  while (list.children.length > 30) list.removeChild(list.lastChild);
+}
+
+function clearAlerts() {
+  const list = document.getElementById('alertList');
+  list.innerHTML = '<div class="no-alerts" id="noAlerts">— No alerts triggered —</div>';
+  alertLog = [];
+  statsCrit = 0; statsWarn = 0; statsTotal = 0;
+  updateStats();
+}
+
+function updateStats() {
+  document.getElementById('totalAlerts').textContent = statsTotal;
+  document.getElementById('critCount').textContent = statsCrit;
+  document.getElementById('warnCount').textContent = statsWarn;
+  const safe = sensors.filter(s => getStatus(s) === 'safe').length;
+  document.getElementById('safeCount').textContent = safe + '/' + sensors.length;
+}
+
+function updateSystemStatus() {
+  const pill = document.getElementById('systemStatus');
+  const txt = document.getElementById('statusText');
+  const hasDanger = sensors.some(s => getStatus(s) === 'danger');
+  const hasWarn = sensors.some(s => getStatus(s) === 'warn');
+  if (hasDanger) {
+    pill.style.background = 'rgba(255,71,87,0.1)';
+    pill.style.border = '1px solid rgba(255,71,87,0.3)';
+    txt.style.color = 'var(--danger)';
+    txt.textContent = 'CRITICAL ALERTS ACTIVE';
+  } else if (hasWarn) {
+    pill.style.background = 'rgba(245,166,35,0.08)';
+    pill.style.border = '1px solid rgba(245,166,35,0.25)';
+    txt.style.color = 'var(--warn)';
+    txt.textContent = 'WARNINGS ACTIVE';
+  } else {
+    pill.style.background = 'rgba(34,217,138,0.08)';
+    pill.style.border = '1px solid rgba(34,217,138,0.2)';
+    txt.style.color = 'var(--safe)';
+    txt.textContent = 'ALL SYSTEMS NOMINAL';
+  }
+}
+
+function showCriticalModal(sensor) {
+  document.getElementById('modalBody').textContent =
+    `${sensor.icon} ${sensor.name} has exceeded the critical threshold with a reading of ${fmt(sensor.value)} ${sensor.unit}. Immediate intervention may be required.`;
+  document.getElementById('criticalModal').classList.add('show');
+}
+
+function dismissModal() {
+  document.getElementById('criticalModal').classList.remove('show');
+}
+
+// ============================================================
+// SIMULATION ENGINE
+// ============================================================
+function updateSensor(sensor, delta) {
+  sensor.value = Math.max(sensor.min, Math.min(sensor.max, sensor.value + delta));
+  const prev = sensor.history[sensor.history.length-1];
+  sensor.history.push(sensor.value);
+  if (sensor.history.length > 20) sensor.history.shift();
+  sensor.trend = sensor.value > prev + 0.01 ? 'up' : sensor.value < prev - 0.01 ? 'down' : 'stable';
+}
+
+function randomVariation() {
+  sensors.forEach(s => {
+    const range = (s.max - s.min) * 0.025;
+    const delta = (Math.random() - 0.5) * 2 * range;
+    updateSensor(s, delta);
+  });
+}
+
+function simulateScenario() {
+  const scenario = document.getElementById('scenarioPick').value;
+  const scenarios = {
+    heatwave: [
+      { id:'temp', val: 44 }, { id:'uv', val: 11 }, { id:'aqi', val: 95 }
+    ],
+    pollution: [
+      { id:'aqi', val: 230 }, { id:'co2', val: 1500 }, { id:'noise', val: 88 }
+    ],
+    flood: [
+      { id:'water', val: 6.5 }, { id:'humidity', val: 95 }, { id:'wind', val: 120 }
+    ],
+    noise: [
+      { id:'noise', val: 95 }, { id:'wind', val: 75 }
+    ],
+    radiation: [
+      { id:'radiation', val: 7.5 }
+    ],
+    random: null
+  };
+
+  if (scenario === 'random') {
+    randomVariation();
+  } else {
+    const targets = scenarios[scenario] || [];
+    targets.forEach(t => {
+      const s = sensors.find(x => x.id === t.id);
+      if (s) {
+        const delta = t.val - s.value;
+        updateSensor(s, delta * (0.8 + Math.random() * 0.4));
+      }
+    });
+  }
+  renderAll();
+  checkAlerts();
+}
+
+function injectReading() {
+  // Random sensor gets an unusual reading
+  const s = sensors[Math.floor(Math.random() * sensors.length)];
+  const spike = (Math.random() > 0.5 ? 1 : -1) * (s.max - s.min) * (0.2 + Math.random() * 0.3);
+  updateSensor(s, spike);
+  renderAll();
+  checkAlerts();
+}
+
+// ============================================================
+// MONITOR LOOP
+// ============================================================
+function toggleMonitor() {
+  monitoring = !monitoring;
+  const btn = document.getElementById('monitorBtn');
+  if (monitoring) {
+    btn.textContent = '⏹ STOP MONITORING';
+    btn.style.background = 'var(--danger)';
+    btn.style.borderColor = 'var(--danger)';
+    monitorInterval = setInterval(() => {
+      randomVariation();
+      renderAll();
+      checkAlerts();
+    }, 2000);
+  } else {
+    btn.textContent = '▶ START MONITORING';
+    btn.style.background = 'var(--info)';
+    btn.style.borderColor = 'var(--info)';
+    clearInterval(monitorInterval);
+  }
+}
+
+// ============================================================
+// MASTER RENDER
+// ============================================================
+function renderAll() {
+  renderSensorGrid();
+  renderSidebarList();
+  updateStats();
+}
+
+// Clock
+function updateClock() {
+  document.getElementById('clock').textContent = timeStr();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('load', () => {
+  sensors.forEach(s => previousAlertStates[s.id] = 'safe');
+  renderAll();
+  renderThresholdEditor(sensors[0]);
+  updateClock();
+  setInterval(updateClock, 1000);
+});
+</script>
+</body>
+</html>
